@@ -1,0 +1,13 @@
+{
+  "appId": "app.unreel.focus",
+  "appName": "Unreel",
+  "webDir": "www",
+  "backgroundColor": "#0E0E10",
+  "android": {
+    "backgroundColor": "#0E0E10",
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

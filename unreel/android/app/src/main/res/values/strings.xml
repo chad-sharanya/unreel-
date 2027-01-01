@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Unreel</string>
+    <string name="title_activity_main">Unreel</string>
+    <string name="package_name">app.unreel.focus</string>
+    <string name="custom_url_scheme">app.unreel.focus</string>
+    <string name="accessibility_service_description">Detects and closes only Instagram Reels (and optional YouTube Shorts) while keeping DMs, Home, Stories, and Profile open. All checks stay on your device.</string>
+</resources>

@@ -1,0 +1,88 @@
+name: Build Unreel Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Copy web bundle into www/
+        run: |
+          rm -rf www && mkdir -p www
+          cp index.html styles.css manifest.webmanifest sw.js www/
+          cp -r js www/js
+
+      - name: Install Capacitor dependencies
+        run: npm install
+
+      - name: Initialize Capacitor Android wrapper (preserving custom Kotlin services)
+        run: |
+          mkdir -p /tmp/unreel-native
+          cp -r android/app/src/main/java /tmp/unreel-native/
+          cp android/app/src/main/res/xml/accessibility_service_config.xml /tmp/unreel-native/accessibility_service_config.xml
+          cp android/app/src/main/res/values/strings.xml /tmp/unreel-native/strings.xml
+          cp android/app/src/main/AndroidManifest.xml /tmp/unreel-native/AndroidManifest.xml
+          if [ ! -f android/gradlew ]; then
+            rm -rf android
+            npx cap add android
+          fi
+          mkdir -p android/app/src/main/res/xml
+          cp -r /tmp/unreel-native/java android/app/src/main/
+          cp /tmp/unreel-native/accessibility_service_config.xml android/app/src/main/res/xml/accessibility_service_config.xml
+          cp /tmp/unreel-native/strings.xml android/app/src/main/res/values/strings.xml
+          cp /tmp/unreel-native/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          node -e "
+            const fs = require('fs');
+            const rootGradle = 'android/build.gradle';
+            let rg = fs.readFileSync(rootGradle, 'utf8');
+            if (!rg.includes('kotlin-gradle-plugin')) {
+              rg = rg.replace(
+                /dependencies\s*\{/,
+                \"dependencies {\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24'\"
+              );
+              fs.writeFileSync(rootGradle, rg);
+            }
+            const appGradle = 'android/app/build.gradle';
+            let ag = fs.readFileSync(appGradle, 'utf8');
+            if (!ag.includes('kotlin-android')) {
+              ag = ag.replace(
+                /apply plugin: 'com.android.application'/,
+                \"apply plugin: 'com.android.application'\napply plugin: 'kotlin-android'\"
+              );
+              ag = ag.replace(
+                /android\s*\{/,
+                \"android {\n    kotlinOptions { jvmTarget = '17' }\"
+              );
+              fs.writeFileSync(appGradle, ag);
+            }
+          "
+          npx cap sync android
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: unreel-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
